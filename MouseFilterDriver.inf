@@ -1,0 +1,51 @@
+[Version]
+Signature="$WINDOWS NT$"
+Class=Mouse
+ClassGuid={4D36E96F-E325-11CE-BFC1-08002BE10318}
+Provider=%Manufacturer%
+DriverVer=03/05/2026,1.0.0.0
+CatalogFile=MouseFilter.cat
+
+[Manufacturer]
+%Manufacturer%=Standard,NTx86,NTamd64
+
+[Standard.NTx86]
+%MouseFilter_Desc%=MouseFilter_Inst,*PNP0F13
+
+[Standard.NTamd64]
+%MouseFilter_Desc%=MouseFilter_Inst,*PNP0F13
+
+[MouseFilter_Inst]
+CopyFiles=DriverCopyFiles
+AddReg=MouseFilter_AddReg
+
+[DriverCopyFiles]
+MouseFilter.sys
+
+[DestinationDirs]
+DriverCopyFiles=12
+
+[MouseFilter_Inst.Services]
+AddService=MouseFilter,0x00000002,MouseFilter_Service_Inst
+
+[MouseFilter_Service_Inst]
+DisplayName=%MouseFilter_Desc%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\MouseFilter.sys
+LoadOrderGroup=Pointer Port
+
+[MouseFilter_AddReg]
+HKR,,"LowerFilters",0x00010000,"MouseFilter"
+
+[SourceDisksNames]
+1=%DiskName%,,,
+
+[SourceDisksFiles]
+MouseFilter.sys=1
+
+[Strings]
+Manufacturer="YourName"
+MouseFilter_Desc="Mouse Filter + Virtual Mouse PDO"
+DiskName="Mouse Filter Driver Disk"
