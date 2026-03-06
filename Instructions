@@ -2,4 +2,9 @@ Create an empty Kernel project
 Modify your Visual Studio install to include
 MSVC v143 - VS 2022 C++ x64/x86 Spectre-mitigated libs
 MSVC v143 - VS 2022 C++ ARM64 Spectre-mitigated libs
-WDK
+search C++ ATL for latest v143
+install all
+also
+MSVC v143 - VS 2022 C++ ARM64/ARM64EC Spectre-mitigated libs (Latest)
+c++ development environment
+WDK Windows Driver Kit
