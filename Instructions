@@ -130,14 +130,35 @@ Write-Host "`n=== CLEAN + KILL + CHECK COMPLETE ===" -ForegroundColor Cyan
 
 
 
-& "$env:TEMP\vs2022.exe" `
-    --channelId VisualStudio.17.Release `
-    --productId Microsoft.VisualStudio.Product.Community `
-    --installPath "C:\VS2022" `
+# ================================
+# INSTALL VISUAL STUDIO 2022 COMMUNITY IN CORRECT DIRECTORY
+# ================================
+
+$vsInstaller = "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vs_installer.exe"
+
+# Ensure installer exists
+if (!(Test-Path $vsInstaller)) {
+    Write-Host "Visual Studio Installer not found. Install VS Installer first." -ForegroundColor Red
+    exit
+}
+
+# Correct installation path for WDK integration
+$installPath = "C:\Program Files\Microsoft Visual Studio\2022\Community"
+
+Write-Host "Installing Visual Studio 2022 Community to:" -ForegroundColor Cyan
+Write-Host $installPath -ForegroundColor Yellow
+
+# Install VS2022 with required workloads
+& $vsInstaller install `
+    --installPath "$installPath" `
     --add Microsoft.VisualStudio.Workload.NativeDesktop `
     --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
-    --add Microsoft.VisualStudio.Component.Windows11SDK.22621 `
-    --quiet --norestart
+    --add Microsoft.VisualStudio.Component.Windows10SDK.22621 `
+    --add Microsoft.VisualStudio.Component.VC.ATL `
+    --add Microsoft.VisualStudio.Component.VC.ATLMFC `
+    --quiet --wait --norestart
+
+Write-Host "Visual Studio installation complete." -ForegroundColor Green
 
 
 
