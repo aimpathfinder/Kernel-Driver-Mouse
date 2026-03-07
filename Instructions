@@ -1,10 +1,566 @@
 Create an empty Kernel project
-Modify your Visual Studio install to include
-MSVC v143 - VS 2022 C++ x64/x86 Spectre-mitigated libs
-MSVC v143 - VS 2022 C++ ARM64 Spectre-mitigated libs
-search C++ ATL for latest v143
-install all
-also
-MSVC v143 - VS 2022 C++ ARM64/ARM64EC Spectre-mitigated libs (Latest)
-c++ development environment
-WDK Windows Driver Kit
+INSTALL ALL COMPONENTS
+
+admin powershell
+
+Write-Host "=== FULL VS2022 CLEAN + INSTALLER CHECK ===" -ForegroundColor Cyan
+
+# ---------------------------------------------------------
+# 1. KILL ALL INSTALLER PROCESSES
+# ---------------------------------------------------------
+Write-Host "`n[1] Killing installer processes..." -ForegroundColor DarkGray
+
+$processes = @(
+    "setup",
+    "vs_installer",
+    "vs_installerservice",
+    "vs_installershell",
+    "vs_installerd",
+    "vs_installerd.exe",
+    "vs_installerservice.exe",
+    "vs_installershell.exe"
+)
+
+foreach ($p in $processes) {
+    Get-Process $p -ErrorAction SilentlyContinue |
+        Stop-Process -Force -ErrorAction SilentlyContinue
+}
+
+Write-Host "  All installer processes terminated." -ForegroundColor Green
+
+# ---------------------------------------------------------
+# 2. DELETE ALL VISUAL STUDIO 2022 DIRECTORIES
+# ---------------------------------------------------------
+Write-Host "`n[2] Removing all VS2022 directories..." -ForegroundColor DarkGray
+
+$vsPaths = @(
+    "C:\VS2022",
+    "C:\Program Files\Microsoft Visual Studio\2022",
+    "C:\Program Files (x86)\Microsoft Visual Studio\2022"
+)
+
+foreach ($p in $vsPaths) {
+    if (Test-Path $p) {
+        Write-Host "  Deleting $p" -ForegroundColor Yellow
+        Remove-Item -Recurse -Force $p -ErrorAction SilentlyContinue
+    }
+}
+
+Write-Host "  VS2022 directories removed." -ForegroundColor Green
+
+# ---------------------------------------------------------
+# 3. CLEAN INSTALLER STATE (LOCKS, CHANNELS, INSTANCES)
+# ---------------------------------------------------------
+Write-Host "`n[3] Cleaning installer state..." -ForegroundColor DarkGray
+
+$cleanupPaths = @(
+    "$env:LOCALAPPDATA\Microsoft\VisualStudio\Installer",
+    "$env:LOCALAPPDATA\Microsoft\VisualStudio\Packages\_Channels",
+    "$env:LOCALAPPDATA\Microsoft\VisualStudio\Packages\_Instances",
+    "C:\ProgramData\Microsoft\VisualStudio\Packages\_Channels",
+    "C:\ProgramData\Microsoft\VisualStudio\Packages\_Instances"
+)
+
+foreach ($p in $cleanupPaths) {
+    if (Test-Path $p) {
+        Write-Host "  Removing $p" -ForegroundColor Yellow
+        Remove-Item -Recurse -Force $p -ErrorAction SilentlyContinue
+    }
+}
+
+Write-Host "  Installer state cleaned." -ForegroundColor Green
+
+# ---------------------------------------------------------
+# 4. CHECK INSTALLER HEALTH
+# ---------------------------------------------------------
+Write-Host "`n[4] Checking installer engine..." -ForegroundColor DarkGray
+
+$installerRoot = "C:\Program Files (x86)\Microsoft Visual Studio\Installer"
+$vsInstaller   = Join-Path $installerRoot "vs_installer.exe"
+$setupExe      = Join-Path $installerRoot "setup.exe"
+
+if (Test-Path $vsInstaller) {
+    Write-Host "  vs_installer.exe FOUND" -ForegroundColor Green
+} else {
+    Write-Host "  vs_installer.exe NOT FOUND — installer missing!" -ForegroundColor Red
+}
+
+if (Test-Path $setupExe) {
+    Write-Host "  setup.exe FOUND" -ForegroundColor Green
+} else {
+    Write-Host "  setup.exe NOT FOUND — installer engine missing!" -ForegroundColor Red
+}
+
+# Probe engine
+& $setupExe --help *> $null
+$exit = $LASTEXITCODE
+
+if ($exit -eq 0) {
+    Write-Host "  Installer engine responded successfully (exit code 0)." -ForegroundColor Green
+} else {
+    Write-Host "  Installer engine returned exit code $exit — NOT healthy." -ForegroundColor Red
+}
+
+# ---------------------------------------------------------
+# 5. CHECK IF ANY VS2022 INSTANCE EXISTS
+# ---------------------------------------------------------
+Write-Host "`n[5] Checking for VS2022 instance..." -ForegroundColor DarkGray
+
+$vswhere = Join-Path $installerRoot "vswhere.exe"
+
+if (Test-Path $vswhere) {
+    $instance = & $vswhere -products * -version "[17.0,18.0)" -format json | ConvertFrom-Json
+
+    if ($instance) {
+        Write-Host "  VS2022 instance FOUND:" -ForegroundColor Green
+        $instance | Select-Object installationPath, productId, channelId
+    } else {
+        Write-Host "  No VS2022 instance found." -ForegroundColor Yellow
+    }
+} else {
+    Write-Host "  vswhere.exe NOT FOUND — cannot check instances." -ForegroundColor Red
+}
+
+Write-Host "`n=== CLEAN + KILL + CHECK COMPLETE ===" -ForegroundColor Cyan
+
+
+
+
+
+
+& "$env:TEMP\vs2022.exe" `
+    --channelId VisualStudio.17.Release `
+    --productId Microsoft.VisualStudio.Product.Community `
+    --installPath "C:\VS2022" `
+    --add Microsoft.VisualStudio.Workload.NativeDesktop `
+    --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+    --add Microsoft.VisualStudio.Component.Windows11SDK.22621 `
+    --quiet --norestart
+
+
+
+
+
+
+
+Write-Host "=== CHECKING IF VISUAL STUDIO INSTALLER IS INSTALLING ANY INSTANCE ===" -ForegroundColor Cyan
+
+# 1. Check for active installer processes
+$procs = Get-Process setup, vs_installer, vs_installerservice, vs_installershell -ErrorAction SilentlyContinue
+
+if ($procs) {
+    Write-Host "`n[1] Installer processes are RUNNING:" -ForegroundColor Yellow
+    $procs | Select-Object ProcessName, Id
+} else {
+    Write-Host "`n[1] No installer processes running." -ForegroundColor Green
+}
+
+# 2. Check for installation directories being created
+$paths = @(
+    "C:\VS2022",
+    "C:\Program Files\Microsoft Visual Studio\2022",
+    "C:\Program Files (x86)\Microsoft Visual Studio\2022"
+)
+
+$found = $paths | Where-Object { Test-Path $_ }
+
+if ($found) {
+    Write-Host "`n[2] Installation directories FOUND:" -ForegroundColor Yellow
+    $found
+} else {
+    Write-Host "`n[2] No installation directories exist." -ForegroundColor Green
+}
+
+# 3. Check for registered instances
+$vswhere = "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
+
+if (Test-Path $vswhere) {
+    $instance = & $vswhere -products * -version "[17.0,18.0)" -format json | ConvertFrom-Json
+
+    if ($instance) {
+        Write-Host "`n[3] VS2022 instance FOUND:" -ForegroundColor Yellow
+        $instance | Select-Object installationPath, productId, channelId
+    } else {
+        Write-Host "`n[3] No VS2022 instance registered." -ForegroundColor Green
+    }
+} else {
+    Write-Host "`n[3] vswhere.exe missing — cannot check instances." -ForegroundColor Red
+}
+
+Write-Host "`n=== INSTALLER ACTIVITY CHECK COMPLETE ===" -ForegroundColor Cyan
+
+
+
+
+
+
+
+
+
+PS C:\Windows\system32> Write-Host "=== CHECKING IF VISUAL STUDIO 2022 IS INSTALLING ===" -ForegroundColor Cyan
+=== CHECKING IF VISUAL STUDIO 2022 IS INSTALLING ===
+PS C:\Windows\system32>
+PS C:\Windows\system32> # ---------------------------------------------------------
+PS C:\Windows\system32> # 1. CHECK FOR ACTIVE INSTALLER PROCESSES
+PS C:\Windows\system32> # ---------------------------------------------------------
+PS C:\Windows\system32> $procs = Get-Process setup, vs_installer, vs_installerservice, vs_installershell -ErrorAction SilentlyContinue
+PS C:\Windows\system32>
+PS C:\Windows\system32> if ($procs) {
+>>     Write-Host "`n[1] Installer processes are RUNNING:" -ForegroundColor Yellow
+>>     $procs | Select-Object ProcessName, Id
+>> } else {
+>>     Write-Host "`n[1] No installer processes running." -ForegroundColor Green
+>> }
+
+[1] Installer processes are RUNNING:
+
+ProcessName    Id
+-----------    --
+setup       67476
+setup       67960
+
+
+PS C:\Windows\system32>
+PS C:\Windows\system32> # ---------------------------------------------------------
+PS C:\Windows\system32> # 2. CHECK IF INSTALLATION DIRECTORIES ARE BEING CREATED
+PS C:\Windows\system32> # ---------------------------------------------------------
+PS C:\Windows\system32> $paths = @(
+>>     "C:\VS2022",
+>>     "C:\Program Files\Microsoft Visual Studio\2022",
+>>     "C:\Program Files (x86)\Microsoft Visual Studio\2022"
+>> )
+PS C:\Windows\system32>
+PS C:\Windows\system32> $found = $paths | Where-Object { Test-Path $_ }
+PS C:\Windows\system32>
+PS C:\Windows\system32> if ($found) {
+>>     Write-Host "`n[2] Installation directories FOUND:" -ForegroundColor Yellow
+>>     $found
+>> } else {
+>>     Write-Host "`n[2] No installation directories exist." -ForegroundColor Green
+>> }
+
+[2] Installation directories FOUND:
+C:\VS2022
+PS C:\Windows\system32>
+PS C:\Windows\system32> # ---------------------------------------------------------
+PS C:\Windows\system32> # 3. CHECK IF A VS2022 INSTANCE IS REGISTERED
+PS C:\Windows\system32> # ---------------------------------------------------------
+PS C:\Windows\system32> $vswhere = "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
+PS C:\Windows\system32>
+PS C:\Windows\system32> if (Test-Path $vswhere) {
+>>     $instance = & $vswhere -products * -version "[17.0,18.0)" -format json | ConvertFrom-Json
+>>
+>>     if ($instance) {
+>>         Write-Host "`n[3] VS2022 instance FOUND:" -ForegroundColor Yellow
+>>         $instance | Select-Object installationPath, productId, channelId
+>>     } else {
+>>         Write-Host "`n[3] No VS2022 instance registered." -ForegroundColor Green
+>>     }
+>> } else {
+>>     Write-Host "`n[3] vswhere.exe missing — cannot check instances." -ForegroundColor Red
+>> }
+
+[3] No VS2022 instance registered.
+PS C:\Windows\system32>
+PS C:\Windows\system32> Write-Host "`n=== INSTALLATION STATUS CHECK COMPLETE ===" -ForegroundColor Cyan
+
+=== INSTALLATION STATUS CHECK COMPLETE ===
+PS C:\Windows\system32>
+
+
+
+
+
+
+
+Get-Process setup | Select-Object Id, CPU, CPUTime, WorkingSet, StartTime
+
+
+
+
+
+
+
+while ($true) {
+    Clear-Host
+    Get-Process setup | Select-Object Id, CPU, CPUTime, WorkingSet
+    Start-Sleep -Seconds 2
+}
+
+
+
+
+
+
+(Get-ChildItem "C:\VS2022" -Recurse | Measure-Object Length -Sum).Sum / 1MB
+
+
+
+
+
+
+
+Get-Content "$env:TEMP\dd_setup*.log" -Wait
+
+
+
+
+
+
+
+Write-Host "=== CHECKING FOR ACTIVE VISUAL STUDIO INSTALLER PROCESSES ===" -ForegroundColor Cyan
+
+$installerProcs = Get-Process `
+    setup, vs_installer, vs_installerservice, vs_installershell `
+    -ErrorAction SilentlyContinue
+
+if ($installerProcs) {
+    Write-Host "`nACTIVE INSTALLER PROCESSES FOUND:" -ForegroundColor Yellow
+    $installerProcs | Select-Object ProcessName, Id, CPU, StartTime
+} else {
+    Write-Host "`nNO ACTIVE INSTALLER PROCESSES." -ForegroundColor Green
+}
+
+
+
+
+
+
+
+Write-Host "=== CHECKING INSTALLATION RESULT ===" -ForegroundColor Cyan
+
+# 1. Check if VS2022 folder exists
+if (Test-Path "C:\VS2022") {
+    Write-Host "[1] VS2022 folder exists." -ForegroundColor Yellow
+    Get-ChildItem "C:\VS2022" | Select-Object Name, Length
+} else {
+    Write-Host "[1] VS2022 folder does NOT exist." -ForegroundColor Green
+}
+
+# 2. Check if instance is registered
+$vswhere = "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
+if (Test-Path $vswhere) {
+    $instance = & $vswhere -products * -version "[17.0,18.0)" -format json | ConvertFrom-Json
+    if ($instance) {
+        Write-Host "[2] VS2022 instance FOUND:" -ForegroundColor Yellow
+        $instance | Select-Object installationPath, productId, channelId
+    } else {
+        Write-Host "[2] No VS2022 instance registered." -ForegroundColor Green
+    }
+}
+
+
+
+
+
+
+
+
+PS C:\Windows\system32>
+PS C:\Windows\system32> # 2. Check if instance is registered
+PS C:\Windows\system32> $vswhere = "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
+PS C:\Windows\system32> if (Test-Path $vswhere) {
+>>     $instance = & $vswhere -products * -version "[17.0,18.0)" -format json | ConvertFrom-Json
+>>     if ($instance) {
+>>         Write-Host "[2] VS2022 instance FOUND:" -ForegroundColor Yellow
+>>         $instance | Select-Object installationPath, productId, channelId
+>>     } else {
+>>         Write-Host "[2] No VS2022 instance registered." -ForegroundColor Green
+>>     }
+>> }
+[2] VS2022 instance FOUND:
+
+installationPath productId                                channelId
+---------------- ---------                                ---------
+C:\VS2022        Microsoft.VisualStudio.Product.Community VisualStudio.17.Release
+
+
+PS C:\Windows\system32>CHECK IF INSTANCE
+
+
+
+
+
+
+
+
+[2] VS2022 instance FOUND:
+
+installationPath : C:\VS2022
+productId        : Microsoft.VisualStudio.Product.Community
+channelId        : VisualStudio.17.Release
+
+
+
+
+
+
+
+
+Invoke-WebRequest "https://go.microsoft.com/fwlink/?linkid=2243390" -OutFile "$env:TEMP\wdksetup.exe"
+
+
+
+
+
+
+
+
+& "$env:TEMP\wdksetup.exe" /quiet /norestart
+
+
+
+
+
+
+
+
+Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Tools" | Select-Object Name
+
+
+
+
+
+
+
+
+Get-ChildItem "C:\VS2022\VC\Tools\MSVC" | Select-Object Name
+
+
+
+
+
+
+Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Vsix" | Select-Object Name
+
+
+
+
+
+
+
+
+& "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" `
+    -products * `
+    -requires Microsoft.VisualStudio.Component.WindowsDriverKit `
+    -format json | ConvertFrom-Json
+
+
+
+
+
+
+
+
+Write-Host "=== CHECKING FOR ACTIVE WDK / VS INSTALLERS ===" -ForegroundColor Cyan
+
+# 1. Check for Visual Studio installer processes
+$vsProcs = Get-Process setup, vs_installer, vs_installerservice, vs_installershell `
+    -ErrorAction SilentlyContinue
+
+if ($vsProcs) {
+    Write-Host "`n[1] Visual Studio installer processes RUNNING:" -ForegroundColor Yellow
+    $vsProcs | Select-Object ProcessName, Id, CPU, StartTime
+} else {
+    Write-Host "`n[1] No Visual Studio installer processes running." -ForegroundColor Green
+}
+
+# 2. Check for WDK installers (wdksetup.exe, wdksetupbootstrapper)
+$wdkProcs = Get-Process wdksetup, wdksetupbootstrapper, wdksetupamd64 `
+    -ErrorAction SilentlyContinue
+
+if ($wdkProcs) {
+    Write-Host "`n[2] WDK installer processes RUNNING:" -ForegroundColor Yellow
+    $wdkProcs | Select-Object ProcessName, Id, CPU, StartTime
+} else {
+    Write-Host "`n[2] No WDK installer processes running." -ForegroundColor Green
+}
+
+# 3. Check for MSI installers (WDK uses MSI internally)
+$msiProcs = Get-Process msiexec -ErrorAction SilentlyContinue
+
+if ($msiProcs) {
+    Write-Host "`n[3] MSI installers RUNNING (may be WDK components):" -ForegroundColor Yellow
+    $msiProcs | Select-Object ProcessName, Id, CPU, StartTime
+} else {
+    Write-Host "`n[3] No MSI installers running." -ForegroundColor Green
+}
+
+# 4. Check for DISM (WDK sometimes uses DISM for SDK/Kit components)
+$dismProcs = Get-Process dism -ErrorAction SilentlyContinue
+
+if ($dismProcs) {
+    Write-Host "`n[4] DISM processes RUNNING (may be WDK components):" -ForegroundColor Yellow
+    $dismProcs | Select-Object ProcessName, Id, CPU, StartTime
+} else {
+    Write-Host "`n[4] No DISM processes running." -ForegroundColor Green
+}
+
+Write-Host "`n=== INSTALLER ACTIVITY CHECK COMPLETE ===" -ForegroundColor Cyan
+
+
+
+
+
+
+
+
+[2] WDK installer processes RUNNING:
+
+ProcessName    Id    CPU StartTime
+-----------    --    --- ---------
+wdksetup    15328 0.0625 3/6/2026 4:15:42 PM
+wdksetup    76332 1.3125 3/6/2026 4:15:42 PM
+
+
+
+
+
+
+
+
+while ($true) {
+    Clear-Host
+    Write-Host "=== WDK INSTALLER CPU USAGE ===" -ForegroundColor Cyan
+
+    Get-Process wdksetup -ErrorAction SilentlyContinue |
+        Select-Object ProcessName, Id, CPU, CPUTime, WorkingSet, StartTime
+
+    Start-Sleep -Seconds 2
+}
+
+
+
+
+
+
+
+
+msiexec     65044 21.109375 3/6/2026 4:18:43 PM
+
+
+
+
+
+
+while ($true) {
+    Clear-Host
+    Write-Host "=== MSI CPU USAGE (WDK INSTALL) ===" -ForegroundColor Cyan
+
+    Get-Process msiexec -ErrorAction SilentlyContinue |
+        Select-Object ProcessName, Id, CPU, CPUTime, WorkingSet, StartTime
+
+    Start-Sleep -Seconds 2
+}
+
+
+
+
+
+
+
+
+
+
+
+
