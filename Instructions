@@ -1,6 +1,8 @@
 Create an empty Kernel project
 INSTALL ALL COMPONENTS
 
+THESE INSTRUCTIONS WORK TO INSTALL A CLEAN INSTANCE OF 2022 AND THE KERNEL DRIVER
+
 admin powershell
 
 Write-Host "=== FULL VS2022 CLEAN + INSTALLER CHECK ===" -ForegroundColor Cyan
